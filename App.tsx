@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { appStyles as styles } from './App.styles';
 import RepeaterScreen from './components/RepeaterScreen';
 import WelcomeScreen from './components/WelcomeScreen';
 
@@ -22,10 +23,3 @@ export default function App() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: '#070b14',
-  },
-});

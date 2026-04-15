@@ -1,0 +1,288 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Asset } from 'expo-asset';
+import {
+  Audio,
+  InterruptionModeAndroid,
+  InterruptionModeIOS,
+  type AVPlaybackStatus,
+  type AVPlaybackStatusSuccess,
+} from 'expo-av';
+import { Direction, LoopMode, type RiveRef } from 'rive-react-native';
+import {
+  LOUD_DB,
+  MIN_SPEECH_MS,
+  PLAYBACK_RATE,
+  QUIET_DB,
+  SILENCE_MS,
+  STATE_MACHINE,
+} from './repeaterConstants';
+
+const RIVE_ASSET = Asset.fromModule(require('../assets/wave-hear-talk.riv'));
+
+type Phase = 'idle' | 'listen' | 'talk';
+
+export type RepeaterPermission = 'unknown' | 'granted' | 'denied';
+
+export function useRepeaterVoice() {
+  const riveRef = useRef<RiveRef>(null);
+  const recordingRef = useRef<Audio.Recording | null>(null);
+  const soundRef = useRef<Audio.Sound | null>(null);
+  const armRecordingRef = useRef<() => Promise<void>>(async () => {});
+
+  const phaseRef = useRef<Phase>('idle');
+  const lastLoudAtRef = useRef(0);
+  const speechStartedAtRef = useRef(0);
+  const committingRef = useRef(false);
+  const playingRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  const [riveUri, setRiveUri] = useState<string | null>(null);
+  const [perm, setPerm] = useState<RepeaterPermission>('unknown');
+  const [error, setError] = useState<string | null>(null);
+
+  const syncRive = useCallback((next: Phase) => {
+    if (phaseRef.current === next) return;
+    phaseRef.current = next;
+    const r = riveRef.current;
+    if (!r) return;
+    r.setInputState(STATE_MACHINE, 'Hear', next === 'listen');
+    r.setInputState(STATE_MACHINE, 'Talk', next === 'talk');
+    r.play('', LoopMode.Auto, Direction.Auto, true);
+  }, []);
+
+  const setRecordingAudioMode = useCallback(async () => {
+    await Audio.setAudioModeAsync({
+      allowsRecordingIOS: true,
+      playsInSilentModeIOS: true,
+      staysActiveInBackground: false,
+      interruptionModeIOS: InterruptionModeIOS.DoNotMix,
+      interruptionModeAndroid: InterruptionModeAndroid.DoNotMix,
+      shouldDuckAndroid: true,
+      playThroughEarpieceAndroid: false,
+    });
+  }, []);
+
+  const setPlaybackAudioMode = useCallback(async () => {
+    await Audio.setAudioModeAsync({
+      allowsRecordingIOS: false,
+      playsInSilentModeIOS: true,
+      staysActiveInBackground: false,
+      interruptionModeIOS: InterruptionModeIOS.DuckOthers,
+      interruptionModeAndroid: InterruptionModeAndroid.DuckOthers,
+      shouldDuckAndroid: true,
+      playThroughEarpieceAndroid: false,
+    });
+  }, []);
+
+  const stopRecordingInstance = useCallback(async (rec: Audio.Recording): Promise<string | null> => {
+    if (recordingRef.current === rec) {
+      recordingRef.current = null;
+    }
+    try {
+      await rec.stopAndUnloadAsync();
+      return rec.getURI() ?? null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const armRecording = useCallback(async () => {
+    if (!mountedRef.current || playingRef.current) return;
+    await setRecordingAudioMode();
+    if (recordingRef.current) return;
+
+    const rec = new Audio.Recording();
+    recordingRef.current = rec;
+    try {
+      await rec.prepareToRecordAsync({
+        ...Audio.RecordingOptionsPresets.HIGH_QUALITY,
+        isMeteringEnabled: true,
+      });
+
+      rec.setOnRecordingStatusUpdate((status) => {
+        if (recordingRef.current !== rec) return;
+        if (!mountedRef.current || playingRef.current || committingRef.current) return;
+        if (!status.isRecording || status.metering == null) return;
+
+        const now = Date.now();
+        const db = status.metering;
+
+        if (db > LOUD_DB) {
+          lastLoudAtRef.current = now;
+          if (phaseRef.current !== 'listen') {
+            speechStartedAtRef.current = now;
+            syncRive('listen');
+          }
+          return;
+        }
+
+        if (phaseRef.current === 'listen' && db < QUIET_DB) {
+          if (now - lastLoudAtRef.current < SILENCE_MS) return;
+          if (committingRef.current) return;
+          committingRef.current = true;
+          const speechMs = now - speechStartedAtRef.current;
+
+          void (async () => {
+            try {
+              if (speechMs < MIN_SPEECH_MS) {
+                syncRive('idle');
+                await stopRecordingInstance(rec);
+                await armRecordingRef.current();
+              } else {
+                playingRef.current = true;
+                syncRive('idle');
+                const uri = await stopRecordingInstance(rec);
+                if (!uri || !mountedRef.current) {
+                  playingRef.current = false;
+                  await armRecordingRef.current();
+                  return;
+                }
+
+                await setPlaybackAudioMode();
+                syncRive('talk');
+
+                let playbackDone = false;
+                const finishPlaybackCycle = async (s: Audio.Sound) => {
+                  if (playbackDone) return;
+                  playbackDone = true;
+                  try {
+                    s.setOnPlaybackStatusUpdate(null);
+                    await s.unloadAsync();
+                  } catch {
+                    /* ignore */
+                  }
+                  soundRef.current = null;
+                  if (!mountedRef.current) return;
+                  syncRive('idle');
+                  playingRef.current = false;
+                  await setRecordingAudioMode();
+                  await armRecordingRef.current();
+                };
+
+                const { sound } = await Audio.Sound.createAsync(
+                  { uri },
+                  { shouldPlay: false, isLooping: false },
+                  (playbackStatus: AVPlaybackStatus) => {
+                    if (!playbackStatus.isLoaded) return;
+                    const st = playbackStatus as AVPlaybackStatusSuccess;
+                    const nearEnd =
+                      typeof st.durationMillis === 'number' &&
+                      st.durationMillis > 0 &&
+                      typeof st.positionMillis === 'number' &&
+                      st.positionMillis >= st.durationMillis - 120;
+                    const finished =
+                      st.didJustFinish || (!st.isPlaying && nearEnd && (st.positionMillis ?? 0) > 0);
+                    if (!finished) return;
+                    void finishPlaybackCycle(sound);
+                  },
+                  true
+                );
+                soundRef.current = sound;
+                await sound.setRateAsync(PLAYBACK_RATE, false);
+                await sound.playAsync();
+              }
+            } catch (e) {
+              setError(e instanceof Error ? e.message : 'Audio error');
+              syncRive('idle');
+              playingRef.current = false;
+              await stopRecordingInstance(rec);
+              await armRecordingRef.current();
+            } finally {
+              committingRef.current = false;
+            }
+          })();
+        }
+      });
+
+      await rec.startAsync();
+    } catch (e) {
+      recordingRef.current = null;
+      setError(e instanceof Error ? e.message : 'Recording failed');
+    }
+  }, [setRecordingAudioMode, setPlaybackAudioMode, stopRecordingInstance, syncRive]);
+
+  useEffect(() => {
+    armRecordingRef.current = armRecording;
+  }, [armRecording]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    let cancelled = false;
+
+    (async () => {
+      try {
+        await RIVE_ASSET.downloadAsync();
+        if (!cancelled) setRiveUri(RIVE_ASSET.localUri ?? RIVE_ASSET.uri);
+      } catch {
+        if (!cancelled) setError('Не вдалося завантажити Rive-файл з бандла.');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      mountedRef.current = false;
+      void (async () => {
+        const s = soundRef.current;
+        soundRef.current = null;
+        if (s) {
+          try {
+            await s.unloadAsync();
+          } catch {
+            /* ignore */
+          }
+        }
+        const r = recordingRef.current;
+        recordingRef.current = null;
+        if (r) {
+          try {
+            await r.stopAndUnloadAsync();
+          } catch {
+            /* ignore */
+          }
+        }
+      })();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!riveUri) return;
+    let cancelled = false;
+
+    (async () => {
+      const { status } = await Audio.requestPermissionsAsync();
+      if (cancelled) return;
+      if (status !== 'granted') {
+        setPerm('denied');
+        return;
+      }
+      setPerm('granted');
+      await setRecordingAudioMode();
+      await armRecordingRef.current();
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [riveUri, setRecordingAudioMode]);
+
+  const onRivePlay = useCallback(
+    (_name: string, isStateMachine: boolean) => {
+      if (!isStateMachine) return;
+      syncRive(phaseRef.current);
+    },
+    [syncRive]
+  );
+
+  const onRiveError = useCallback((message: string) => {
+    setError(message || 'Rive error');
+  }, []);
+
+  return {
+    riveRef,
+    riveUri,
+    perm,
+    error,
+    onRivePlay,
+    onRiveError,
+  };
+}
