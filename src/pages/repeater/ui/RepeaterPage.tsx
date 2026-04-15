@@ -1,16 +1,15 @@
 import { ActivityIndicator, Text, View } from 'react-native';
 import Rive, { Alignment, Fit, type RNRiveError } from 'rive-react-native';
-import { STATE_MACHINE } from '../hooks/repeaterConstants';
-import { getRepeaterHeaderTop } from '../hooks/repeaterLayout';
-import { useRepeaterVoice } from '../hooks/useRepeaterVoice';
+import { STATE_MACHINE, useRepeaterVoice } from '../../../features/repeater-voice';
+import { getRepeaterHeaderTop } from '../../../shared/lib/layout/statusBarInset';
 import { RepeaterBackHeader } from './RepeaterBackHeader';
-import { repeaterStyles as styles } from './RepeaterScreen.styles';
+import { repeaterPageStyles as styles } from './RepeaterPage.styles';
 
 type Props = {
   onBack?: () => void;
 };
 
-export default function RepeaterScreen({ onBack }: Props) {
+export function RepeaterPage({ onBack }: Props) {
   const { riveRef, riveUri, perm, error, onRivePlay, onRiveError } = useRepeaterVoice();
   const headerTop = getRepeaterHeaderTop();
   const back = onBack != null ? <RepeaterBackHeader onBack={onBack} paddingTop={headerTop} /> : null;

@@ -15,9 +15,9 @@ import {
   QUIET_DB,
   SILENCE_MS,
   STATE_MACHINE,
-} from './repeaterConstants';
+} from '../config/repeaterConstants';
 
-const RIVE_ASSET = Asset.fromModule(require('../assets/wave-hear-talk.riv'));
+const RIVE_ASSET = Asset.fromModule(require('../../../../assets/wave-hear-talk.riv'));
 
 type Phase = 'idle' | 'listen' | 'talk';
 

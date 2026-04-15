@@ -9,3 +9,13 @@ export function getRepeaterHeaderTop(): number {
   }
   return 12;
 }
+
+export function getWelcomeContentTop(): number {
+  if (Platform.OS === 'android') {
+    return (RNStatusBar.currentHeight ?? 0) + 20;
+  }
+  if (Platform.OS === 'ios') {
+    return 56;
+  }
+  return 24;
+}

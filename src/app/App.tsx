@@ -1,9 +1,8 @@
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { RepeaterPage, WelcomePage } from '../pages';
 import { appStyles as styles } from './App.styles';
-import RepeaterScreen from './components/RepeaterScreen';
-import WelcomeScreen from './components/WelcomeScreen';
 
 export default function App() {
   const [started, setStarted] = useState(false);
@@ -18,7 +17,7 @@ export default function App() {
 
   return (
     <View style={styles.root}>
-      {started ? <RepeaterScreen onBack={handleBackToWelcome} /> : <WelcomeScreen onStart={handleStart} />}
+      {started ? <RepeaterPage onBack={handleBackToWelcome} /> : <WelcomePage onStart={handleStart} />}
       <StatusBar style="light" />
     </View>
   );

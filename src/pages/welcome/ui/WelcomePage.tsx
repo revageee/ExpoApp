@@ -1,13 +1,13 @@
 import { useCallback, useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { getWelcomeContentTop } from '../hooks/welcomeLayout';
-import { welcomeStyles as styles } from './WelcomeScreen.styles';
+import { getWelcomeContentTop } from '../../../shared/lib/layout/statusBarInset';
+import { welcomePageStyles as styles } from './WelcomePage.styles';
 
 type Props = {
   onStart: () => void;
 };
 
-export default function WelcomeScreen({ onStart }: Props) {
+export function WelcomePage({ onStart }: Props) {
   const contentStyle = useMemo(() => [styles.content, { paddingTop: getWelcomeContentTop() }], []);
 
   const handlePress = useCallback(() => {

@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 
-export const repeaterStyles = StyleSheet.create({
+export const repeaterPageStyles = StyleSheet.create({
   shell: {
     flex: 1,
     backgroundColor: '#0b1020',

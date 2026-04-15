@@ -1,6 +1,6 @@
 import { Platform, StyleSheet } from 'react-native';
 
-export const welcomeStyles = StyleSheet.create({
+export const welcomePageStyles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: '#070b14',

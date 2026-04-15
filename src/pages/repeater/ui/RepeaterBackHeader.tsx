@@ -1,5 +1,5 @@
 import { Pressable, Text, View } from 'react-native';
-import { repeaterStyles as styles } from './RepeaterScreen.styles';
+import { repeaterPageStyles as styles } from './RepeaterPage.styles';
 
 type Props = {
   onBack: () => void;
