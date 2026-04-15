@@ -26,3 +26,9 @@ npx expo run:android
 ## Ліцензія Rive-асету
 
 Перевір умови ліцензії оригінального файлу на сторінці Rive Community перед публікацією в сторах.
+
+## GitHub
+
+Локально вже налаштовано `origin` на `git@github.com:revageee/ExpoApp.git`. Якщо `git push` падає через SSH, додай ключ на GitHub або тимчасово:
+
+`git remote set-url origin https://github.com/revageee/ExpoApp.git` і виконай `git push -u origin main`.
