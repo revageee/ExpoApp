@@ -1,7 +1,7 @@
 import { ActivityIndicator, Text, View } from 'react-native';
 import Rive, { Alignment, Fit, type RNRiveError } from 'rive-react-native';
-import { STATE_MACHINE, useRepeaterVoice } from '../../../features/repeater-voice';
-import { getRepeaterHeaderTop } from '../../../shared/lib/layout/statusBarInset';
+import { STATE_MACHINE, useRepeaterVoice } from '@/features/repeater-voice';
+import { getRepeaterHeaderTop } from '@/shared/statusBarInset';
 import { RepeaterBackHeader } from './RepeaterBackHeader';
 import { repeaterPageStyles as styles } from './RepeaterPage.styles';
 

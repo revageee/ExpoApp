@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { getWelcomeContentTop } from '../../../shared/lib/layout/statusBarInset';
+import { getWelcomeContentTop } from '@/shared/statusBarInset';
 import { welcomePageStyles as styles } from './WelcomePage.styles';
 
 type Props = {

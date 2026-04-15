@@ -1,2 +1,2 @@
-export { RepeaterPage } from './repeater';
-export { WelcomePage } from './welcome';
+export { RepeaterPage } from './repeater/RepeaterPage';
+export { WelcomePage } from './welcome/WelcomePage';

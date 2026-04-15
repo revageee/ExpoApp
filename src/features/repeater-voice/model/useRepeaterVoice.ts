@@ -149,7 +149,7 @@ export function useRepeaterVoice() {
                     s.setOnPlaybackStatusUpdate(null);
                     await s.unloadAsync();
                   } catch {
-                    /* ignore */
+                    console.error('error')
                   }
                   soundRef.current = null;
                   if (!mountedRef.current) return;
@@ -228,7 +228,7 @@ export function useRepeaterVoice() {
           try {
             await s.unloadAsync();
           } catch {
-            /* ignore */
+           console.error('error')
           }
         }
         const r = recordingRef.current;
@@ -237,7 +237,7 @@ export function useRepeaterVoice() {
           try {
             await r.stopAndUnloadAsync();
           } catch {
-            /* ignore */
+            console.error('error recording')
           }
         }
       })();

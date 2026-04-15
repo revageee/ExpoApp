@@ -4,14 +4,14 @@ Expo + `rive-react-native` + `expo-av`. Персонаж з [Rive Community](htt
 
 ## Архітектура: що вибрав і чому
 
-Обрав **адаптований Feature-Sliced Design (FSD)** під малий RN + Expo-проєкт: шари **`app` → `pages` → `features` → `shared`** у каталозі `src/`. Так легше розділити «екран» (композиція UI), «фічу» (логіка голосу + Rive) і спільні дрібниці без класичної каші з `components/` та `hooks/` у корені. Фічі експортуються **лише через свій `index.ts`** — залежності явні, перенос і тести простіші. Повноцінні `entities` / `widgets` не вводив: для одного сценарію це зайва церемонія; шари можна додати, коли з’являться нові домени. Кореневий `index.ts` лишається точкою Expo і підключає `./src/app/App`. У `tsconfig` є alias `@/*` → `./src/*` для зручності в IDE.
+Обрав **адаптований Feature-Sliced Design (FSD)** під малий RN + Expo-проєкт: шари **`app` → `pages` → `features` → `shared`** у каталозі `src/`. Так легше розділити «екран» (композиція UI), «фічу» (логіка голосу + Rive) і спільні дрібниці без класичної каші з `components/` та `hooks/` у корені. Фічі експортуються **лише через свій `index.ts`** — залежності явні, перенос і тести простіші. Повноцінні `entities` / `widgets` не вводив: для одного сценарію це зайва церемонія; шари можна додати, коли з’являться нові домени. Кореневий `index.ts` лишається точкою Expo і підключає `./src/app/App`. У `tsconfig` задано alias **`@/*` → `./src/*`**; сторінки імпортують фічі та `shared` через `@/…` (для TypeScript і Metro у поточному Expo-стеку).
 
 | Шар | Роль |
 |-----|------|
 | **`src/app/`** | Вхід застосунку, збірка сторінок, глобальні речі поруч зі стартом. |
-| **`src/pages/`** | Повноекранні сцени (`welcome`, `repeater`) — переважно UI. |
-| **`src/features/`** | Ізольована логіка (наприклад `repeater-voice`: `model` + `config` + публічний API). |
-| **`src/shared/`** | Утиліти без домену фічі (наприклад відступи під статус-бар). |
+| **`src/pages/`** | Повноекранні сцени: `welcome/WelcomePage`, `repeater/RepeaterPage` (+ дрібний UI поруч). |
+| **`src/features/`** | Ізольована логіка (`repeater-voice`: `model/`, `config/`, публічний `index.ts`). |
+| **`src/shared/`** | Утиліти без домену фічі, напр. `statusBarInset.ts` (відступи під статус-бар). |
 
 ## Які рішення прийняв і чому (продукт і техніка)
 
@@ -34,11 +34,3 @@ npx expo run:android
 ```
 
 Далі: `npx expo start --dev-client`.
-
-## GitHub
-
-`origin`: `git@github.com:revageee/ExpoApp.git`. Якщо `git push` падає на SSH — `git remote set-url origin https://github.com/revageee/ExpoApp.git`, потім `git push -u origin main`.
-
-## Ліцензія Rive-асету
-
-Перед стором перевір ліцензію оригінального файлу на сторінці Rive Community.
