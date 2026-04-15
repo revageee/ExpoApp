@@ -78,8 +78,10 @@ export default function RepeaterScreen() {
       recordingRef.current = null;
     }
     try {
-      const st = await rec.stopAndUnloadAsync();
-      return st.uri ?? null;
+      // expo-av: final getStatusAsync() after unload does not include `uri` on the status object.
+      // The file path remains on the instance until GC — use getURI().
+      await rec.stopAndUnloadAsync();
+      return rec.getURI() ?? null;
     } catch {
       return null;
     }
@@ -140,27 +142,38 @@ export default function RepeaterScreen() {
                 await setPlaybackAudioMode();
                 syncRive('talk');
 
+                let playbackDone = false;
+                const finishPlaybackCycle = async (s: Audio.Sound) => {
+                  if (playbackDone) return;
+                  playbackDone = true;
+                  try {
+                    s.setOnPlaybackStatusUpdate(null);
+                    await s.unloadAsync();
+                  } catch {
+                    /* ignore */
+                  }
+                  soundRef.current = null;
+                  if (!mountedRef.current) return;
+                  syncRive('idle');
+                  playingRef.current = false;
+                  await setRecordingAudioMode();
+                  await armRecordingRef.current();
+                };
+
                 const { sound } = await Audio.Sound.createAsync(
                   { uri },
                   { shouldPlay: false, isLooping: false },
                   (playbackStatus: AVPlaybackStatus) => {
                     if (!playbackStatus.isLoaded) return;
                     const st = playbackStatus as AVPlaybackStatusSuccess;
-                    if (!st.didJustFinish) return;
-                    void (async () => {
-                      try {
-                        sound.setOnPlaybackStatusUpdate(null);
-                        await sound.unloadAsync();
-                      } catch {
-                        /* ignore */
-                      }
-                      soundRef.current = null;
-                      if (!mountedRef.current) return;
-                      syncRive('idle');
-                      playingRef.current = false;
-                      await setRecordingAudioMode();
-                      await armRecordingRef.current();
-                    })();
+                    const nearEnd =
+                      typeof st.durationMillis === 'number' &&
+                      st.durationMillis > 0 &&
+                      typeof st.positionMillis === 'number' &&
+                      st.positionMillis >= st.durationMillis - 120;
+                    const finished = st.didJustFinish || (!st.isPlaying && nearEnd && (st.positionMillis ?? 0) > 0);
+                    if (!finished) return;
+                    void finishPlaybackCycle(sound);
                   },
                   true
                 );
