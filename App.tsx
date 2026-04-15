@@ -11,9 +11,13 @@ export default function App() {
     setStarted(true);
   }, []);
 
+  const handleBackToWelcome = useCallback(() => {
+    setStarted(false);
+  }, []);
+
   return (
     <View style={styles.root}>
-      {started ? <RepeaterScreen /> : <WelcomeScreen onStart={handleStart} />}
+      {started ? <RepeaterScreen onBack={handleBackToWelcome} /> : <WelcomeScreen onStart={handleStart} />}
       <StatusBar style="light" />
     </View>
   );

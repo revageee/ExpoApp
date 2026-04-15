@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  StatusBar as RNStatusBar,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Asset } from 'expo-asset';
 import {
   Audio,
@@ -22,7 +30,18 @@ const PLAYBACK_RATE = 1.42;
 
 type Phase = 'idle' | 'listen' | 'talk';
 
-export default function RepeaterScreen() {
+const HEADER_TOP =
+  Platform.OS === 'android'
+    ? (RNStatusBar.currentHeight ?? 0) + 8
+    : Platform.OS === 'ios'
+      ? 48
+      : 12;
+
+type Props = {
+  onBack?: () => void;
+};
+
+export default function RepeaterScreen({ onBack }: Props) {
   const riveRef = useRef<RiveRef>(null);
   const recordingRef = useRef<Audio.Recording | null>(null);
   const soundRef = useRef<Audio.Sound | null>(null);
@@ -273,53 +292,112 @@ export default function RepeaterScreen() {
     [syncRive]
   );
 
+  const backHeader =
+    onBack != null ? (
+      <View style={[styles.backRow, { paddingTop: HEADER_TOP }]}>
+        <Pressable
+          onPress={onBack}
+          style={({ pressed }) => [styles.backBtn, pressed && styles.backBtnPressed]}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel="На головний екран"
+        >
+          <Text style={styles.backChevron}>‹</Text>
+          <Text style={styles.backText}>На головну</Text>
+        </Pressable>
+      </View>
+    ) : null;
+
   if (error) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.error}>{error}</Text>
+      <View style={styles.shell}>
+        {backHeader}
+        <View style={styles.center}>
+          <Text style={styles.error}>{error}</Text>
+        </View>
       </View>
     );
   }
 
   if (!riveUri || perm === 'unknown') {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" />
-        <Text style={styles.hint}>Завантаження…</Text>
+      <View style={styles.shell}>
+        {backHeader}
+        <View style={styles.center}>
+          <ActivityIndicator size="large" />
+          <Text style={styles.hint}>Завантаження…</Text>
+        </View>
       </View>
     );
   }
 
   if (perm === 'denied') {
     return (
-      <View style={styles.center}>
-        <Text style={styles.error}>Потрібен дозвіл на мікрофон. Увімкни його в налаштуваннях системи.</Text>
+      <View style={styles.shell}>
+        {backHeader}
+        <View style={styles.center}>
+          <Text style={styles.error}>Потрібен дозвіл на мікрофон. Увімкни його в налаштуваннях системи.</Text>
+        </View>
       </View>
     );
   }
 
   return (
-    <View style={styles.root}>
-      <Rive
-        ref={riveRef}
-        url={riveUri}
-        style={styles.rive}
-        autoplay
-        fit={Fit.Contain}
-        alignment={Alignment.Center}
-        stateMachineName={STATE_MACHINE}
-        onPlay={onRivePlay}
-        onError={(e) => setError(e.message ?? 'Rive error')}
-      />
+    <View style={styles.shell}>
+      {backHeader}
+      <View style={styles.root}>
+        <Rive
+          ref={riveRef}
+          url={riveUri}
+          style={styles.rive}
+          autoplay
+          fit={Fit.Contain}
+          alignment={Alignment.Center}
+          stateMachineName={STATE_MACHINE}
+          onPlay={onRivePlay}
+          onError={(e) => setError(e.message ?? 'Rive error')}
+        />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  shell: {
+    flex: 1,
+    backgroundColor: '#0b1020',
+  },
+  backRow: {
+    paddingHorizontal: 8,
+    paddingBottom: 4,
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    gap: 2,
+  },
+  backBtnPressed: {
+    opacity: 0.75,
+  },
+  backChevron: {
+    color: '#8da0c8',
+    fontSize: 28,
+    fontWeight: '300',
+    marginTop: -2,
+    marginRight: 2,
+  },
+  backText: {
+    color: '#b8c8ec',
+    fontSize: 16,
+    fontWeight: '600',
+  },
   root: {
     flex: 1,
     backgroundColor: '#0b1020',
-    paddingTop: 48,
   },
   center: {
     flex: 1,
